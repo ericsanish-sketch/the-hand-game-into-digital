@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Matrix Duel Cinematic</title>
+<style>
+body {
+  margin:0;
+  overflow:hidden;
+  font-family: monospace;
+  color:#00ff88;
+  background:black;
+}
+
+/* Matrix falling code effect */
+canvas { 
+  position:fixed;
+  top:0; 
+  left:0; 
+  z-index:-1;
+}
+
+.container {
+  display:flex;
+  justify-content:space-around;
+  padding:20px;
+}
+
+.player {
+  border:2px solid #00ff88;
+  border-radius:10px;
+  padding:15px;
+  width:40%;
+  position:relative;
+  min-height:250px;
+}
+
+h2 { margin-top:0; }
+button { padding:10px; margin-top:10px; cursor:pointer; }
+select { margin:5px; }
+
+/* Result display at top */
+#result {
+  position:fixed;
+  top:20px;
+  width:100%;
+  text-align:center;
+  font-size:36px;
+  color:#00aaff;
+  text-shadow:0 0 10px #00ffff;
+  font-weight:bold;
+  z-index:10;
+}
+
+/* Flash effect */
+@keyframes flash {
+  0% {color:#00aaff;}
+  50% {color:#ffffff;}
+  100% {color:#00aaff;}
+}
+
+/* Bullet animation */
+.bullet {
+  position:absolute;
+  width:12px;
+  height:6px;
+  background:#00aaff;
+  border-radius:3px;
+  animation:moveBullet 0.5s linear forwards;
+}
+
+@keyframes moveBullet {
+  0% { transform: translateX(0); opacity:1; }
+  100% { transform: translateX(var(--dist)); opacity:0; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrixCanvas"></canvas>
+
+<h1 style="text-align:center;">MATRIX DUEL CINEMATIC</h1>
+
+<!-- Result at top -->
+<h2 id="result">Choose moves and lock!</h2>
+
+<div class="container">
+  <div class="player" id="player1">
+    <h2>PLAYER 1</h2>
+    Health: <span id="health1">1</span> | Ammo: <span id="ammo1">0</span> | Mirror: <span id="mirror1">YES</span><br>
+    <select id="action1">
+      <option>Load</option>
+      <option>1 Shot</option><option>2 Shot</option><option>3 Shot</option><option>4 Shot</option>
+      <option>5 Shot</option><option>6 Shot</option><option>7 Shot</option><option>8 Shot</option><option>9 Shot</option>
+      <option>1 Block</option><option>2 Block</option><option>3 Block</option><option>4 Block</option>
+      <option>5 Block</option><option>6 Block</option><option>7 Block</option><option>8 Block</option><option>9 Block</option>
+      <option>Mirror</option>
+      <option>Laser</option>
+    </select>
+    <br>
+    <button onclick="lockMove(1)">Lock Move</button>
+    <p id="lock1">Move not locked</p>
+  </div>
+
+  <div class="player" id="player2">
+    <h2>PLAYER 2</h2>
+    Health: <span id="health2">1</span> | Ammo: <span id="ammo2">0</span> | Mirror: <span id="mirror2">YES</span><br>
+    <select id="action2">
+      <option>Load</option>
+      <option>1 Shot</option><option>2 Shot</option><option>3 Shot</option><option>4 Shot</option>
+      <option>5 Shot</option><option>6 Shot</option><option>7 Shot</option><option>8 Shot</option><option>9 Shot</option>
+      <option>1 Block</option><option>2 Block</option><option>3 Block</option><option>4 Block</option>
+      <option>5 Block</option><option>6 Block</option><option>7 Block</option><option>8 Block</option><option>9 Block</option>
+      <option>Mirror</option>
+      <option>Laser</option>
+    </select>
+    <br>
+    <button onclick="lockMove(2)">Lock Move</button>
+    <p id="lock2">Move not locked</p>
+  </div>
+</div>
+
+<script>
+// ---- Matrix Background ----
+const canvas = document.getElementById("matrixCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()*&^%";
+const fontSize = 20;
+const columns = canvas.width/fontSize;
+const drops = [];
+for(let x=0;x<columns;x++) drops[x]=Math.floor(Math.random()*canvas.height/fontSize);
+
+function draw(){
+  ctx.fillStyle = "rgba(0,0,0,0.05)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = "#00ff88";
+  ctx.font = fontSize + "px monospace";
+  for(let i=0;i<drops.length;i++){
+    const text = letters[Math.floor(Math.random()*letters.length)];
+    ctx.fillText(text,i*fontSize,drops[i]*fontSize);
+    if(drops[i]*fontSize>canvas.height && Math.random()>0.975) drops[i]=0;
+    drops[i]++;
+  }
+}
+setInterval(draw,50);
+
+// ---- Game Logic ----
+let health1=1, health2=1;
+let ammo1=0, ammo2=0;
+let mirror1=true, mirror2=true;
+let move1=null, move2=null;
+
+function processShot(action){ return action.includes("Shot") ? parseInt(action) : 0; }
+function processBlock(action){ return action.includes("Block") ? parseInt(action) : 0; }
+
+function createBullet(fromPlayer){
+  let bullet = document.createElement("div");
+  bullet.classList.add("bullet");
+  let dist = fromPlayer===1 ? "400px" : "-400px";
+  bullet.style.left = fromPlayer===1 ? "50px" : "calc(100% - 60px)";
+  bullet.style.top = "50px";
+  bullet.style.setProperty('--dist', dist);
+  document.getElementById("player1").appendChild(bullet);
+  setTimeout(()=>bullet.remove(),500);
+}
+
+function lockMove(player){
+  if(player===1){
+    move1 = {action: document.getElementById("action1").value};
+    document.getElementById("lock1").innerText = "Move locked!";
+  } else {
+    move2 = {action: document.getElementById("action2").value};
+    document.getElementById("lock2").innerText = "Move locked!";
+  }
+  if(move1 && move2){ playRound(); move1=null; move2=null;
+    document.getElementById("lock1").innerText="Move not locked";
+    document.getElementById("lock2").innerText="Move not locked";
+  }
+}
+
+function playRound(){
+  let a1=move1.action, a2=move2.action;
+  let shot1=processShot(a1), shot2=processShot(a2);
+  let block1=processBlock(a1), block2=processBlock(a2);
+
+  // ammo check
+  if(shot1>ammo1){shot1=0;a1="Invalid";}
+  if(shot2>ammo2){shot2=0;a2="Invalid";}
+
+  // bullet animation
+  if(shot1>0) createBullet(1);
+  if(shot2>0) createBullet(2);
+
+  // Mirror
+  if(a1==="Mirror" && shot2>0 && shot2<=3 && mirror1) shot2=0;
+  if(a2==="Mirror" && shot1>0 && shot1<=3 && mirror2) shot1=0;
+
+  // 4 Shot breaks mirror
+  if(shot1===4) mirror2=false;
+  if(shot2===4) mirror1=false;
+
+  // Laser breaks mirror if opponent mirrored
+  if(a1==="Laser" && a2==="Mirror") mirror2=false;
+  if(a2==="Laser" && a1==="Mirror") mirror1=false;
+
+  // Block vs Shot
+  if(shot1>0 && block2>0){ if(shot1>block2) health2=0; else if(shot1===block2) ammo1=0; }
+  if(shot2>0 && block1>0){ if(shot2>block1) health1=0; else if(shot2===block1) ammo2=0; }
+
+  // Shot vs Shot
+  if(shot1>0 && shot2>0){ health1=0; health2=0; }
+
+  // Update ammo
+  if(a1==="Load") ammo1++; else ammo1-=shot1;
+  if(a2==="Load") ammo2++; else ammo2-=shot2;
+
+  // Update displays
+  document.getElementById("health1").innerText=health1;
+  document.getElementById("health2").innerText=health2;
+  document.getElementById("ammo1").innerText=ammo1;
+  document.getElementById("ammo2").innerText=ammo2;
+  document.getElementById("mirror1").innerText=mirror1?"YES":"NO";
+  document.getElementById("mirror2").innerText=mirror2?"YES":"NO";
+
+  // Show result dramatically
+  let resultEl=document.getElementById("result");
+  if(health1<=0 && health2<=0) resultEl.innerText="BOTH DIED!";
+  else if(health1<=0) resultEl.innerText="PLAYER 2 IS VICTORIOUS!";
+  else if(health2<=0) resultEl.innerText="PLAYER 1 IS VICTORIOUS!";
+  else if(a1==="Invalid" && a2==="Invalid") resultEl.innerText="BOTH INVALID MOVES!";
+  else if(a1==="Invalid") resultEl.innerText="PLAYER 2 IS VICTORIOUS! (Player 1 invalid)";
+  else if(a2==="Invalid") resultEl.innerText="PLAYER 1 IS VICTORIOUS! (Player 2 invalid)";
+  else resultEl.innerText="Round resolved. Next move!";
+
+  // Flash effect when someone wins
+  if(health1<=0 || health2<=0){
+    resultEl.style.animation="flash 0.5s linear 4";
+  }
+}
+</script>
+
+</body>
+</html>
